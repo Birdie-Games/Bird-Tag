@@ -54,7 +54,7 @@ const MAPS={
  canyon:{name:'Canyon',seed:21,sky:1,fog:'#eebf91',fd:.009,sun:'#ffd39a',si:4.6,dir:V(-.62,.5,.42),wall:'strata',lid:'sand',ga:'sand',gb:'gravel',tint:'#e8c9a8',snd:'rock'},
  snow:{name:'Snow night',seed:40,sky:2,fog:'#2c4377',fd:.016,sun:'#b9cfff',si:2.8,dir:V(.35,.62,-.55),wall:'stone',lid:'snow',ga:'snow',gb:'packed',tint:'#b7a79a',snd:'snow'}};
 const LEVEL={easy:['Easy',.74],normal:['Normal',.9],hard:['Hard',1.06]};
-const ARENA=33,ROUND=150,GRAV=9.8,MAXJUMP=6.5,JUMPX=1.1,ARM=1.5,UNSTICK=1;
+const ARENA=33,ROUND=150,GRAV=9.8,MAXJUMP=6.5,ARM=1.5;
 
 let save={bird:'abbas',map:'forest',mode:'spread',level:'normal',role:'any',hat:'none',own:['none'],seeds:0,turn:'snap'};
 try{Object.assign(save,JSON.parse(localStorage.getItem('birdtag')||'{}'))}catch(e){}
@@ -327,36 +327,45 @@ function solve(p,rad){let t=false;hitS=null;for(let k=0;k<3;k++){let any=false;f
 
 /* ================= 9. YOU: arm-powered movement ================= */
 const HR=.045,HEADR=.13,BODR=.21,BODY=-.4;
-const P={rig:V(),yaw:0,vel:V(),head:V(),headQ:new T.Quaternion(),ryaw:0,hands:[0,1].map(()=>({cur:V(),last:V(),raw:V(),prev:V(),was:false,vy:0,n:V(0,1,0)})),hist:[],flaps:3,ground:false,arms:null,mirror:null,it:false,cool:0,itT:0,free:0,p:V(),d:null,player:true,fell:0,init:false};
+const P={rig:V(),yaw:0,vel:V(),head:V(),headQ:new T.Quaternion(),ryaw:0,hands:[0,1].map(()=>({cur:V(),last:V(),raw:V(),prev:V(),was:false,vy:0,n:V(0,1,0)})),hist:[],ground:false,arms:null,mirror:null,it:false,cool:0,itT:0,free:0,p:V(),d:null,player:true,fell:0,init:false};
 const toW=(l,o)=>o.copy(l).applyAxisAngle(UP,P.yaw).add(P.rig);
 function moveBody(d){const n=Math.max(1,Math.ceil(d.length()/.07));let hit=false;P.ground=false;for(let i=0;i<n;i++){P.rig.addScaledVector(d,1/n);P.head.addScaledVector(d,1/n);hit=bodySolve()||hit}return hit}
 function bodySolve(){let h=false;for(const[y,r]of[[0,HEADR],[BODY,BODR]]){_r.set(P.head.x,P.head.y+y,P.head.z);const b=_r.clone();if(solve(_r,r)){const dx=_r.clone().sub(b);P.rig.add(dx);P.head.add(dx);h=true;const vn=P.vel.dot(_n);if(hitS&&hitS.bounce&&_n.y>.4){P.vel.y=8.6;bounceFx(P.head)}else if(vn<0){if(vn<-3.2&&_n.y>.5)land(P.head,-vn);P.vel.addScaledVector(_n,-vn)}if(_n.y>.5)P.ground=true}}
  const q=Math.hypot(P.head.x,P.head.z);if(q>ARENA){const k=ARENA/q-1,x=P.head.x*k,z=P.head.z*k;P.rig.x+=x;P.head.x+=x;P.rig.z+=z;P.head.z+=z}return h}
 function sweep(from,to){const p=from.clone(),d=V().subVectors(to,from),n=Math.max(1,Math.ceil(d.length()/.03));let t=false;d.divideScalar(n);for(let i=0;i<n;i++){p.add(d);if(solve(p,HR)){t=true;P.sn=_n.clone();P.ss=hitS}}return{p,t}}
+// TUNE THE FEEL HERE: RUN = speed per arm swing, JUMP = push off the floor, CLIMB = pull down on a wall, SHOVE = push off a wall
+const RUN=1.45,JUMP=1.1,CLIMB=1.3,SHOVE=1.25,TOP=7.5;
+// Every hand pushes by itself. Nothing sticks: a hand can only ever add speed, never hold you in place.
 function playerStep(dt,hl,hq,hands){ // positions in headset space
- toW(hl,P.head);P.headQ.setFromAxisAngle(UP,P.yaw).multiply(hq);if(!P.init){P.init=true;P.hands.forEach((h,i)=>{toW(hands[i],h.last);h.was=false})}
- const was=P.hands[0].was||P.hands[1].was,frozen=G.state==='count';
- if(!was&&!frozen){P.vel.y-=GRAV*dt;
-  // flying is only on while you squeeze both grips, so running and climbing stay pure arm power
-  const a=P.hands[0].cur,b=P.hands[1].cur,span=Math.hypot(a.x-b.x,a.z-b.z),air=!P.ground;P.glide=I.grip&&air&&span>.95&&P.vel.y<-.6;if(P.glide){const f=_x.set(0,0,-1).applyQuaternion(P.headQ);f.y=0;f.normalize();P.vel.y=mix(P.vel.y,-1.2,1-Math.exp(-13*dt));P.vel.x+=f.x*3.2*dt;P.vel.z+=f.z*3.2*dt}
-  const dn=Math.min(P.hands[0].vy,P.hands[1].vy);if(I.grip&&air&&span>.75&&P.hands[0].vy<-2&&P.hands[1].vy<-2&&P.flaps>0&&t0-(P.ft||0)>.45){P.flaps--;P.ft=t0;P.vel.y=Math.max(P.vel.y,0)+3.1;whoosh(P.head,.3);pulse(0,.5,60);pulse(1,.5,60)}
-  if(P.ground){const k=Math.exp(-2.4*dt);P.vel.x*=k;P.vel.z*=k}else{const v=Math.hypot(P.vel.x,P.vel.z);if(v>7){P.vel.x*=7/v;P.vel.z*=7/v}}
-  moveBody(_y.copy(P.vel).multiplyScalar(dt).clone())}else bodySolve();
- // hands
- const off=[null,null],start=P.head.clone();
- P.hands.forEach((h,i)=>{toW(hands[i],h.raw);const d=h.raw.clone().sub(P.head);if(d.length()>ARM)d.setLength(ARM);h.cur.copy(P.head).add(d);const rel=hands[i].y-hl.y;h.vy=mix(h.vy,(rel-(h.ry??rel))/dt,.5);h.ry=rel;
-  const s=sweep(h.last,h.cur);h.now=false;if(s.t){h.now=true;h.n.copy(P.sn);h.s=P.ss}else if(h.was){const q=h.cur.clone();if(solve(q,HR+.015)){h.now=true;s.p.copy(h.cur)}}
-  if(h.now&&h.was&&h.g.distanceTo(h.cur)>UNSTICK)h.now=false;
-  if(h.now){if(!h.was)h.g=Math.abs(h.n.y)<.5?h.cur.clone():s.p.clone();/* walls: grip where you touch, do not get shoved away */off[i]=h.g.clone().sub(h.cur);h.at=h.was?h.last.clone():s.p.clone();if(h.s&&h.s.bounce&&h.n.y>.5&&!h.was){P.vel.set(P.vel.x,8.6,P.vel.z);h.now=false;off[i]=null;bounceFx(h.cur)}}});
- let mv=null;if(!frozen){if(off[0]&&off[1])mv=off[0].add(off[1]).multiplyScalar(.5);else mv=off[0]||off[1]}
- const h0=P.head.clone();if(mv){const v=P.vel.clone();P.vel.set(0,0,0);moveBody(mv);P.vel.copy(v)}
- P.hist.push(_x.subVectors(P.head,h0).divideScalar(dt).clone());if(P.hist.length>6)P.hist.shift();
- const now=P.hands[0].now||P.hands[1].now;
- P.hands.forEach((h,i)=>{if(h.now){if(!h.was){const sp=Math.min(1,Math.abs(h.vy)*.3+.25);slap(h.cur,sp,true);pulse(i,.25+sp*.5,28)}h.last.copy(h.at)}else{toW(hands[i],h.last);const d=h.last.clone().sub(P.head);if(d.length()>ARM)h.last.copy(P.head).add(d.setLength(ARM));solve(h.last,HR)}});
- if(now){P.vel.set(0,0,0);P.flaps=3}
- if(was&&!now){const v=V();P.hist.slice(0,-1).forEach(q=>v.add(q));v.divideScalar(Math.max(1,P.hist.length-1));if(v.length()>.45){v.multiplyScalar(JUMPX);if(v.length()>MAXJUMP)v.setLength(MAXJUMP);P.vel.copy(v)}P.hist.length=0}
- if(!was&&!now)P.hist.length=0;
- P.hands.forEach(h=>{h.was=h.now;h.show=h.now?h.at:h.last});P.p.copy(P.head);P.p.y-=.32;if(P.p.y<height(P.p.x,P.p.z)-1.5)teleport(V(0,hub.y,0))}
+ toW(hl,P.head);P.headQ.setFromAxisAngle(UP,P.yaw).multiply(hq);const fresh=!P.init;P.init=true;
+ const frozen=G.state==='count',v=P.vel;if(fresh)P.hands.forEach((h,i)=>{toW(hands[i],h.last);h.was=false;h.pl=null;h.hv=V()});
+ if(frozen)v.set(0,0,0);else v.y-=GRAV*dt;
+ P.push=(P.push||0)-dt;if(P.ground){const k=Math.exp(-(P.push>0?.7:4.5)*dt);v.x*=k;v.z*=k}
+ moveBody(v.clone().multiplyScalar(dt));
+ const lift=V();
+ P.hands.forEach((h,i)=>{
+  // how fast you are really swinging this arm
+  const now=hands[i].clone();if(h.pl){const q=now.clone().sub(h.pl).divideScalar(dt).applyAxisAngle(UP,P.yaw);if(q.length()>12)q.setLength(12);h.hv.lerp(q,.6)}h.pl=now;
+  toW(hands[i],h.raw);const d=h.raw.clone().sub(P.head);if(d.length()>ARM)d.setLength(ARM);h.cur.copy(P.head).add(d);
+  const c=sweep(h.last,h.cur);h.now=c.t;if(c.t){h.n.copy(P.sn);h.s=P.ss}else{const q=h.cur.clone();if(solve(q,HR+.02)){h.now=true;h.n.copy(_n);h.s=hitS}}
+  h.at=c.p;if(c.p.distanceTo(h.cur)>.45){h.at=h.cur.clone();solve(h.at,HR);if(h.at.distanceTo(h.cur)>.45)h.now=false}
+  if(!h.now){h.bt=0}if(!h.now||frozen)return;
+  if(h.s&&h.s.bounce&&h.n.y>.5&&!h.was){v.y=8.6;bounceFx(h.cur);return}
+  const n=h.n,floor=n.y>.5,o=h.hv.clone().negate(),on=o.dot(n),ot=o.clone().addScaledVector(n,-on),k=1-Math.exp(-24*dt);
+  // the surface holds the hand out, so the body is held up by it
+  const dep=h.at.clone().sub(h.cur).dot(n);if(floor&&dep>0)lift.addScaledVector(n,Math.max(0,Math.min(dep,.25)-lift.dot(n)));
+  const add=(dir,sp,kk)=>{const have=v.dot(dir);if(have<sp)v.addScaledVector(dir,(sp-have)*kk)};
+  const tl=ot.length();
+  if(floor){if(tl>.5){const dir=ot.clone().divideScalar(tl),hs=Math.hypot(v.x,v.z),lk=_x.set(0,0,-1).applyQuaternion(P.headQ).clone().setY(0).normalize(),back=dir.dot(lk)<-.3,/* swinging the arm forward again must not brake you or send you backwards, only a real long push does */
+    against=on<-.35||(back&&((h.bt=(h.bt||0)+dt)<.24||hs>1.2&&dir.x*v.x+dir.z*v.z<0))||(hs>1.5&&dir.x*v.x+dir.z*v.z<-.6*hs);add(dir,Math.min(tl*RUN,TOP),against?0:k);if(!against)P.push=.45;if(!back)h.bt=0;h.reach=against}else h.reach=false;
+   if(on>.9&&!h.reach)add(n,Math.min(on*JUMP*clamp(1.35-tl/on*.8,.12,1),MAXJUMP),k);else if(v.dot(n)<0)v.addScaledVector(n,-v.dot(n))}
+  else if(n.y>-.5){if(on>1.2&&on>tl*.9){add(n,Math.min(on*SHOVE,MAXJUMP),k);if(ot.y>.4)add(UP,Math.min(ot.y*SHOVE,5),k)}
+   else{if(tl>.5){const dir=ot.clone().divideScalar(tl);if(dir.y>-.35)add(dir,Math.min(tl*CLIMB,5.5),k)}const vn=v.dot(n);if(vn>0)v.addScaledVector(n,-vn*k)}P.push=.45}
+ });
+ if(!frozen&&lift.lengthSq()>1e-8){const q=v.clone();moveBody(lift);v.copy(q)}
+ const hs=Math.hypot(v.x,v.z);if(hs>TOP){v.x*=TOP/hs;v.z*=TOP/hs}
+ P.hands.forEach((h,i)=>{if(h.now){if(!h.was&&t0-(h.sl||0)>.09){h.sl=t0;const sp=clamp(h.hv.length()*.16+.2,0,1);slap(h.at,sp,true);pulse(i,.2+sp*.5,26)}h.last.copy(h.at)}else{toW(hands[i],h.last);const d=h.last.clone().sub(P.head);if(d.length()>ARM)h.last.copy(P.head).add(d.setLength(ARM));solve(h.last,HR)}h.was=h.now;h.show=h.last});
+ P.p.copy(P.head);P.p.y-=.32;if(P.p.y<height(P.p.x,P.p.z)-1.5)teleport(V(0,hub.y,0))}
 function teleport(foot,face){P.vel.set(0,0,0);P.want={foot,face};P.init=false;P.hist.length=0;P.hands.forEach(h=>h.was=false)}
 function turn(a,hl){const b=toW(hl,V());P.yaw+=a;const c=toW(hl,V());P.rig.add(b.sub(c));P.hands.forEach(h=>h.was=false);P.init=false}
 
@@ -480,8 +489,8 @@ function lobby(){for(const b of all())setIt(b,false);G.state='lobby';for(const s
 function finish(){const cl=save.mode==='classic';for(const b of all())if(!b.it&&!cl)b.free=G.el+1;const r=all().sort((a,b)=>cl?a.itT-b.itT:b.free-a.free),win=r[0]===P||(!cl&&!P.it);if(win)G.got+=10;save.seeds+=G.got;store();bnote=`${win?'you won!':r[0].d.name+' won.'} ${G.tags} tagged, ${G.got} seeds`;lobby();say(win?'you won!':r[0].d.name+' won');if(AC)(win?[660,880,1100,1320]:[440,370,300]).forEach((f,i)=>tone(out(null,.25),f,f*1.01,.24,.5,'triangle',i*.14))}
 async function change(){G.state='load';board.visible=false;say('off to the '+MAPS[save.map].name.toLowerCase());store();await new Promise(r=>setTimeout(r,250));await buildMap(save.map);lobby()}
 const I={hl:V(0,1.2,0),hq:new T.Quaternion(),h:[V(-.25,.8,-.2),V(.25,.8,-.2)]};let snapped=false,btnDown=false;
-function readXR(frame){const rs=R.xr.getReferenceSpace(),p=rs&&frame.getViewerPose(rs);if(!p)return false;I.hl.copy(p.transform.position);I.hq.copy(p.transform.orientation);let turnX=0,b=false,gp2=0;for(const o of ctl){const s=sideOf(o);if(s===null)continue;const src=o.src,sp=src.gripSpace||src.targetRaySpace,q=frame.getPose(sp,rs);if(q)I.h[s].copy(q.transform.position);const gp=src.gamepad;if(gp){if(gp.buttons[1]&&gp.buttons[1].pressed)gp2++;if(s===1)turnX=gp.axes[2]||gp.axes[0]||0;if((gp.buttons[4]&&gp.buttons[4].pressed)||(gp.buttons[5]&&gp.buttons[5].pressed))b=true}}
- I.turn=turnX;I.grip=gp2===2;if(b&&!btnDown){if(G.pop)home();else{G.pop=true;board.visible=true;const f=_x.set(0,0,-1).applyQuaternion(P.headQ);f.y=0;f.normalize();board.position.copy(P.head).addScaledVector(f,1.25);board.position.y-=.05;board.rotation.set(0,Math.atan2(-f.x,-f.z),0);drawBoard()}}btnDown=b;return true}
+function readXR(frame){const rs=R.xr.getReferenceSpace(),p=rs&&frame.getViewerPose(rs);if(!p)return false;I.hl.copy(p.transform.position);I.hq.copy(p.transform.orientation);let turnX=0,b=false;for(const o of ctl){const s=sideOf(o);if(s===null)continue;const src=o.src,sp=src.gripSpace||src.targetRaySpace,q=frame.getPose(sp,rs);if(q)I.h[s].copy(q.transform.position);const gp=src.gamepad;if(gp){if(s===1)turnX=gp.axes[2]||gp.axes[0]||0;if((gp.buttons[4]&&gp.buttons[4].pressed)||(gp.buttons[5]&&gp.buttons[5].pressed))b=true}}
+ I.turn=turnX;if(b&&!btnDown){if(G.pop)home();else{G.pop=true;board.visible=true;const f=_x.set(0,0,-1).applyQuaternion(P.headQ);f.y=0;f.normalize();board.position.copy(P.head).addScaledVector(f,1.25);board.position.y-=.05;board.rotation.set(0,Math.atan2(-f.x,-f.z),0);drawBoard()}}btnDown=b;return true}
 function armsPose(){const yaw=eu.setFromQuaternion(P.headQ,'YXZ').y+PI;/* bird looks +z */P.byaw=P.byaw===undefined?yaw:angTo(P.byaw,yaw,.18);const inv=v=>v.clone().sub(P.head).applyAxisAngle(UP,-P.byaw),l=inv(P.hands[0].show),r=inv(P.hands[1].show);/* +z forward: left hand is +x */
  const id=_q.identity().clone();P.arms.root.position.copy(P.head);P.arms.root.rotation.y=P.byaw;pose(P.arms,.35,id,r,l);P.arms.hot.value=mix(P.arms.hot.value,P.it?1:0,.12);
  const dx=MIR.p.x-P.head.x,show=G.state==='lobby'&&dx>.15&&dx<3.6&&Math.abs(P.head.z-MIR.p.z)<2.2&&P.head.y>hub.y;P.mirror.root.visible=show;
@@ -526,7 +535,7 @@ let supported=false;async function boot(){const bar=$('bar').firstElementChild,g
  try{supported=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
  if(supported){go.disabled=false;go.textContent='Enter VR';note.textContent='Put your headset on, then press Enter VR.'}
  else{go.textContent='VR headset needed';note.textContent=window.top!==window?'This is a preview. VR has to start from the game’s own web page, opened in your headset’s browser.':'Open this page in the browser on your VR headset to play.'}}
-$('go').onclick=async()=>{audio();if(R.xr.isPresenting){R.xr.getSession().end();return}try{const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});R.xr.setFramebufferScaleFactor(1);await R.xr.setSession(s);R.xr.setFoveation(1);cam.position.set(0,0,0);cam.rotation.set(0,0,0);$('front').hidden=true;$('front').style.display='none';P.arms.root.visible=true;lobby();say('push off with your fists');s.addEventListener('visibilitychange',()=>{prev=performance.now()});s.addEventListener('end',()=>{$('front').hidden=false;$('front').style.display='';lobby();ring(2);size()})}catch(e){$('note').textContent='VR could not start: '+(e&&e.message||e)}};
+$('go').onclick=async()=>{audio();if(R.xr.isPresenting){R.xr.getSession().end();return}try{const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});R.xr.setFramebufferScaleFactor(1);await R.xr.setSession(s);R.xr.setFoveation(1);cam.position.set(0,0,0);cam.rotation.set(0,0,0);$('front').hidden=true;$('front').style.display='none';P.arms.root.visible=true;lobby();say('one hand, then the other!');s.addEventListener('visibilitychange',()=>{prev=performance.now()});s.addEventListener('end',()=>{$('front').hidden=false;$('front').style.display='';lobby();ring(2);size()})}catch(e){$('note').textContent='VR could not start: '+(e&&e.message||e)}};
 R.setAnimationLoop(loop);boot().catch(e=>{$('note').textContent='Something went wrong while loading: '+e.message;console.error(e)});
 window.birdTag={G,P,I,save,R,cam,rig,scene,get bots(){return bots},get mesas(){return mesas},get trees(){return trees},get hub(){return hub},game,after,start,lobby,buildMap,crew,drawBoard,height,hits:()=>hits,board,step(dt){t0+=dt;U.time.value=t0;P.sim=true;P.arms.root.visible=true;game(dt);after(dt)},showcase(dt){t0+=dt;showcase(dt);after(dt)},draw(){R.render(scene,cam)}};
 </script>
