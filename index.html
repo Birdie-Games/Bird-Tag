@@ -5,7 +5,12 @@
 <title>Bird Tag</title>
 <meta name="claude:search" content="Bird Tag is a VR-only 3D tag game in the style of Gorilla Tag, starring pet birds. Players push off the ground, trees and cliffs with their own arms, which are feathered wings, and tag or escape seven computer birds. It has three realistic maps, two tag modes, sunflower seeds and hats, and needs a VR headset browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b2a24">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>@font-face{font-family:"Caveat Brush";src:url(caveat-brush.woff2) format("woff2");font-display:swap}
+#inst{pointer-events:auto;font:inherit;color:#f3ead6;background:#2b2a24d9;border:2px solid #eee2c6;padding:12px 22px;margin-left:14px;min-height:60px;cursor:pointer;vertical-align:top}</style>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -24,12 +29,20 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 // if anything stops the game from starting, say so instead of loading forever
 addEventListener('error',e=>{const n=document.getElementById('note'),g=document.getElementById('go');if(!n||!g||g.textContent!=='Loading')return;const m=e.message||'a game file did not download';g.textContent='Could not start';n.textContent=/webgl/i.test(m)?'This browser has 3D graphics (WebGL) turned off. Try your headset browser.':'Problem: '+m+'. Refresh the page to try again.'},true);
 </script>
+<script>
+// installing as an app, and playing without internet
+{let ask=null;const b=()=>document.getElementById('inst');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;b().hidden=false});
+addEventListener('appinstalled',()=>{b().hidden=true;document.getElementById('note').textContent='Installed! Look for Bird Tag in your apps.'});
+addEventListener('click',async e=>{if(e.target.id!=='inst'||!ask)return;ask.prompt();await ask.userChoice;ask=null;b().hidden=true});
+if('serviceWorker' in navigator&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
 <h1>Bird Tag</h1>
-<div id="front"><button id="go" disabled>Loading</button><div id="bar"><i></i></div><p id="note"></p></div>
+<div id="front"><button id="go" disabled>Loading</button><button id="inst" hidden>Install as an app</button><div id="bar"><i></i></div><p id="note"></p></div>
 
 <script type="module">
 import * as T from 'three';
@@ -533,7 +546,9 @@ let supported=false;async function boot(){const bar=$('bar').firstElementChild,g
  drawTitle();
  await pr(8,'Painting the sky');makeSkies();await pr(18,'Painting feathers');tx('plume');await rest();tx('atlas');await pr(34,'Growing the '+MAPS[save.map].name.toLowerCase());await buildMap(save.map);await pr(78,'Hatching the birds');portraits();await rest();crew();ring(2);G.first=true;G.state='lobby';drawBoard();$('bar').hidden=true;$('bar').style.display='none';
  try{supported=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
- if(supported){go.disabled=false;go.textContent='Enter VR';note.textContent='Put your headset on, then press Enter VR.'}
+ if(supported){go.disabled=false;go.textContent='Enter VR';note.textContent='Put your headset on, then press Enter VR.';
+  // opened from the app icon: go straight into VR if the headset allows it
+  if(matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||document.referrer.startsWith('android-app://'))go.click()}
  else{go.textContent='VR headset needed';note.textContent=window.top!==window?'This is a preview. VR has to start from the game’s own web page, opened in your headset’s browser.':'Open this page in the browser on your VR headset to play.'}}
 $('go').onclick=async()=>{audio();if(R.xr.isPresenting){R.xr.getSession().end();return}try{const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});R.xr.setFramebufferScaleFactor(1);await R.xr.setSession(s);R.xr.setFoveation(1);cam.position.set(0,0,0);cam.rotation.set(0,0,0);$('front').hidden=true;$('front').style.display='none';P.arms.root.visible=true;lobby();say('one hand, then the other!');s.addEventListener('visibilitychange',()=>{prev=performance.now()});s.addEventListener('end',()=>{$('front').hidden=false;$('front').style.display='';lobby();ring(2);size()})}catch(e){$('note').textContent='VR could not start: '+(e&&e.message||e)}};
 R.setAnimationLoop(loop);boot().catch(e=>{$('note').textContent='Something went wrong while loading: '+e.message;console.error(e)});
