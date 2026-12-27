@@ -479,9 +479,9 @@ function hitB(b,n,dep,s){b.p.addScaledVector(n,dep);const vn=b.v.dot(n);if(s&&s.
 function botStep(b,dt){const w=b.w,v=b.v,sp=SPEED*b.sp;b.gr-=dt;b.wall-=dt;b.jb-=dt;b.cool-=dt;b.leap-=dt;const into=-(w.x*b.wn.x+w.z*b.wn.z);b.climb=b.wall>0&&into>.2&&b.canClimb&&b.leap<0;
  b.hold=(b.hold||0)-dt;
  if(b.hold>0&&b.wall>0&&b.leap<0){ // hang on, have a look round, then jump off
-  b.climb=true;v.set(-b.wn.x*.8,0,-b.wn.z*.8);if(b.hold<dt*1.5||(!b.it&&b.nr<2.4)){b.hold=0;v.set(b.wn.x*3.6,3,b.wn.z*3.6);b.leap=.5;b.wall=0;b.climb=false;b.push=1}}
+  b.climb=true;v.set(-b.wn.x*.8,0,-b.wn.z*.8);if(b.hold<dt*1.5||(!b.it&&b.nr<2.1)){b.hold=0;let ox=b.wn.x,oz=b.wn.z;/* leap off, bending away from whoever is coming */const q=all().filter(o=>o.it&&o!==b).sort((m,n)=>m.p.distanceTo(b.p)-n.p.distanceTo(b.p))[0];if(q&&!b.it){const tx=-b.wn.z,tz=b.wn.x,e=(b.p.x-q.p.x)*tx+(b.p.z-q.p.z)*tz>0?1:-1;ox+=tx*e*.8;oz+=tz*e*.8;const l=Math.hypot(ox,oz);ox/=l;oz/=l}v.set(ox*4.2,3.2,oz*4.2);b.think=.35;b.leap=.5;b.wall=0;b.climb=false;b.push=1}}
  else if(b.climb){const k=1-Math.exp(-12*dt),tx=w.x+b.wn.x*into,tz=w.z+b.wn.z*into;v.x=mix(v.x,tx*2-b.wn.x*1.4,k);v.z=mix(v.z,tz*2-b.wn.z*1.4,k);v.y=mix(v.y,2.75*b.sp*(.25+1.18*Math.abs(Math.sin(b.ph))),k);/* pull, reach, pull */
-  if(!b.it&&b.nr<3&&b.p.y-height(b.p.x,b.p.z)>1.2&&Math.random()<dt*1.4){v.set(b.wn.x*4.1,3.5,b.wn.z*4.1);b.leap=.55;b.wall=0;b.push=1;slap(b.p,.8)}}
+  if(!b.it&&b.nr<1.9&&b.p.y-height(b.p.x,b.p.z)>1.2&&Math.random()<dt*5){v.set(b.wn.x*4.1,3.5,b.wn.z*4.1);b.leap=.55;b.wall=0;b.push=1;slap(b.p,.8)}}
  else{const g=b.gr>0,go=w.length();
   // bounding: land on both fists, dip, then throw the whole body forward
   if(g&&!b.grd){b.hop=go>.8?.075:.13;b.plant=1}b.grd=g;
@@ -496,7 +496,7 @@ function botStep(b,dt){const w=b.w,v=b.v,sp=SPEED*b.sp;b.gr-=dt;b.wall-=dt;b.jb-
 function climbSpot(b){const q=Math.random();if(MP.room){const w=Math.floor(rnd(4)),y=rnd(2.2,8.5);return w<2?V(w?21.75:-21.75,y,clamp(b.p.z+rnd(-9,9),-15,15)):V(clamp(b.p.x+rnd(-9,9),-20,20),y,w===2?16.75:-16.75)}
  if((q<.5||!trees.length)&&!MP.isl){const a=Math.atan2(b.p.z,b.p.x)+rnd(-.7,.7),d=AR-rnd(.6,2.2),x=Math.cos(a)*d,z=Math.sin(a)*d;return V(x,height(x,z)+BR,z)}
  let t=null,e=1e9;for(let i=0;i<5;i++){const o=trees[Math.floor(rnd(trees.length))];if(!o)break;const d=Math.hypot(o.x-b.p.x,o.z-b.p.z);if(d<e){e=d;t=o}}return t&&V(t.x,t.g+rnd(1.6,Math.min(6,t.y-t.g-1)),t.z)}
-function think(b,dt){const free=G.state!=='play',L0=free?[P,...bots]:all(),its=L0.filter(o=>o.it&&o!==b);b.think-=dt;let nr=1e9,hunter=null;for(const o of its){const d=o.p.distanceTo(b.p);if(d<nr){nr=d;hunter=o}}b.nr=nr;
+function wander(b,dt){const free=G.state!=='play',L0=free?[P,...bots]:all(),its=L0.filter(o=>o.it&&o!==b);b.think-=dt;let nr=1e9,hunter=null;for(const o of its){const d=o.p.distanceTo(b.p);if(d<nr){nr=d;hunter=o}}b.nr=nr;
  if(b.it){if(b.think<0||!b.tgt||b.tgt.it){b.think=.7;let best=1e9;b.tgt=null;for(const o of L0)if(!o.it){const s=o.p.distanceTo(b.p)+rnd(3)+(o.cool>0?5:0);if(s<best){best=s;b.tgt=o}}}if(b.tgt)b.ds.copy(b.tgt.p)}
  else if(b.think<0||(nr<4&&b.think<.9)){b.think=nr<7?1.3:rnd(2,5);b.rest=nr>13&&Math.random()<(free?.6:.35)+(b.d.id==='cookie'?.35:0)?1:0/* Cookie: fast but lazy */;let best=-1e9;b.spot=false;for(let i=0;i<5;i++){const c=climbSpot(b);if(!c)continue;let q=0;if(hunter)q=Math.min(22,Math.hypot(hunter.p.x-c.x,hunter.p.z-c.z))*1.3;const e=rnd(5.5)-Math.hypot(c.x-b.p.x,c.z-b.p.z)*.5+q+2.6;if(e>best){best=e;b.ds.copy(c);b.spot=true}}for(let i=0;i<12;i++){const m=Math.random()<.6?mesas[Math.floor(rnd(mesas.length))]:null,a=rnd(TAU),d=rnd(3,Math.min(AR-9,30)),ox=b.p.x*.6,oz=b.p.z*.6;let x=m?m.x+rnd(-.5,.5):ox+Math.cos(a)*d,z=m?m.z+rnd(-.5,.5):oz+Math.sin(a)*d;if(MP.room){x=clamp(x,-20,20);z=clamp(z,-15,15)}else{const l=Math.hypot(x,z),e=AR-(MP.isl?14:8);if(l>e){x*=e/l;z*=e/l}}const y=m?m.y+BR:height(x,z)+BR;if(Math.hypot(x-pond.x,z-pond.z)<4)continue;let s=rnd(4)-Math.hypot(x-b.p.x,z-b.p.z)*.5+(m?1.5:0);if(hunter){let q=1e9;for(const o of its)q=Math.min(q,Math.hypot(o.p.x-x,o.p.z-z));s+=Math.min(q,22)*1.3;const dx=x-b.p.x,dz=z-b.p.z,hx=hunter.p.x-b.p.x,hz=hunter.p.z-b.p.z;s-=8*Math.max(0,(dx*hx+dz*hz)/((Math.hypot(dx,dz)*Math.hypot(hx,hz))||1))}if(s>best){best=s;b.ds.set(x,y,z);b.spot=false}}if(b.spot){b.think=Math.max(b.think,rnd(3.5,6));b.rest=0}}
  if(b.spot&&b.climb&&b.p.y>b.ds.y-.3&&!(b.hold>0)){b.hold=rnd(.5,2.2);b.spot=false;b.think=b.hold+.1}
@@ -504,6 +504,64 @@ function think(b,dt){const free=G.state!=='play',L0=free?[P,...bots]:all(),its=L
  let dx=gx-b.p.x,dz=gz-b.p.z;L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;if(L<.45&&!b.it||b.rest){dx=dz=0}const up=gy>b.p.y+.75||(b.climb&&gy>b.p.y-.2);b.canClimb=up;if(b.wall>0&&!up&&b.gr>-.5){const s=(-b.wn.z*dx+b.wn.x*dz)>=0?1:-1;if(dx*b.wn.x+dz*b.wn.z<0){dx=-b.wn.z*s+b.wn.x*.3;dz=b.wn.x*s+b.wn.z*.3}}
  b.stk+=dt;if(b.stk>1){if(b.last.distanceTo(b.p)<.4&&(dx||dz)){b.side=.7;b.sa=rnd(TAU);b.jb=.15}b.last.copy(b.p);b.stk=0}if(b.side>0){b.side-=dt;dx=Math.cos(b.sa);dz=Math.sin(b.sa)}const sp=free?.5:1;b.w.set(dx*sp,0,dz*sp);b.glide=b.v.y<-.8;
  if(b.gr>0&&!b.climb){if(b.it&&b.tgt&&b.tgt.p.distanceTo(b.p)<2.8&&b.tgt.p.y>b.p.y+.45&&Math.random()<dt*5)b.jb=.1;else if(!b.it&&nr<2.6&&Math.random()<dt*3)b.jb=.1;else if((dx||dz)&&Math.random()<dt*.35)b.jb=.1}}
+/* ---- the clever part, used during rounds ----
+   iq goes from 0 to 1. A higher iq reacts sooner, looks further ahead and works as a team. It never makes a bird faster. */
+const IQ={easy:.3,normal:.72,hard:1},BRAIN={it:1,run:1};
+const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),climbS=2.3;
+// seconds a bird needs from a to b, counting the climb
+const eta=(a,b,sp)=>flat(a,b)/(SPEED*sp)+Math.max(0,b.y-a.y-.4)/climbS;
+// can I run this way? returns how far it is clear, and whether the thing in the way is low enough to hop over
+function feeler(b,dx,dz,len){for(let d=.45;d<=len;d+=.45){_r.set(b.p.x+dx*d,b.p.y+.12,b.p.z+dz*d);const g=height(_r.x,_r.z)+BR;if(g>_r.y+.75*d+.35)return{d,low:false};_r.y=Math.max(_r.y,g);for(const s of near(_r.x,_r.z)){if(contact(s,_r,BR*.8)>.02){const top=s.t===0?s.y1:s.t===1?Math.max(s.a.y,s.b.y)+s.r:s.y+s.hy;return{d,low:top<b.p.y+.55}}}}return{d:len,low:false}}
+// steer towards a place, going round things unless they should be climbed
+function steer(b,g,dt,urgent){let gx=g.x,gz=g.z;const gy=g.y,want=gy>b.p.y+.75;let L=Math.hypot(gx-b.p.x,gz-b.p.z);
+ if(gy>b.p.y+1&&L<3.4&&b.wall<=0){let q=null,bd=1e9;for(const m of mesas)if(m.y>gy-1.8){const d=flat(m,g)-m.r;if(d<bd){bd=d;q=m}}for(const m of trees)if(m.y>gy-1){const d=flat(m,g)-m.r;if(d<bd-.4){bd=d;q=m}}if(q&&bd<4){gx=q.x;gz=q.z}}
+ let dx=gx-b.p.x,dz=gz-b.p.z;L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;b.canClimb=want||(b.climb&&gy>b.p.y-.2);
+ b.ft=(b.ft||0)-dt;if(b.ft<0){b.ft=.09;b.bend=0;const near0=want&&L<3.6;if(!near0&&!b.climb){const f=feeler(b,dx,dz,Math.min(2.8,L));if(f.d<Math.min(2.7,L-.1)){if(f.low){if(f.d<1.3)b.jb=.1}else{let best=f.d-.4,ba=0;for(const a of[.45,.85,1.3,1.8])for(const e of[b.sd2||1,-(b.sd2||1)]){const c=Math.cos(a*e),n=Math.sin(a*e),q=feeler(b,dx*c-dz*n,dx*n+dz*c,2.6),v=q.d-a*.55+(e===b.sd2?.25:0);if(v>best+.05){best=v;ba=a*e}}b.bend=ba;if(ba)b.sd2=Math.sign(ba)}}}}
+ if(b.bend){const c=Math.cos(b.bend),n=Math.sin(b.bend),x=dx*c-dz*n;dz=dx*n+dz*c;dx=x}
+ if(b.wall>0&&!b.canClimb){const t=dx*b.wn.x+dz*b.wn.z;if(t<0){dx-=b.wn.x*t*1.15;dz-=b.wn.z*t*1.15;const l=Math.hypot(dx,dz);if(l<.25){const e=b.sd2||1;dx=-b.wn.z*e;dz=b.wn.x*e}else{dx/=l;dz/=l}}}
+ // really stuck: hop out sideways
+ b.stk+=dt;if(b.stk>.7){if(b.last.distanceTo(b.p)<.35&&L>.6&&!(b.hold>0)){b.side=.45;b.sa=Math.atan2(dz,dx)+(Math.random()<.5?1:-1)*rnd(1,2.2);b.jb=.12}b.last.copy(b.p);b.stk=0}if(b.side>0){b.side-=dt;dx=Math.cos(b.sa);dz=Math.sin(b.sa)}
+ if(L<.35&&!urgent)dx=dz=0;b.w.set(dx,0,dz);b.glide=b.v.y<-.8}
+// ---- taggers: pick a sensible target, cut it off, share the work, pounce ----
+function hunt(b,L0,iq,dt){b.think-=dt;b.lunge=(b.lunge||0)-dt;b.skip=b.skip||new Map();const mates=L0.filter(o=>o.it&&o!==b&&!o.player);
+ if(b.think<0||!b.tgt||b.tgt.it){b.think=mix(.8,.3,iq);let best=1e9,pick=null;for(const o of L0){if(o.it||(b.skip.get(o)||0)>G.el)continue;let c=eta(b.p,o.p,b.sp)+(o.cool>0?o.cool:0)+rnd(mix(2.5,.3,iq));if(o===b.tgt)c-=.8;for(const m of mates)if(m.tgt===o&&flat(m.p,o.p)<flat(b.p,o.p))c+=1.5*iq;if(c<best){best=c;pick=o}}
+  if(!pick){b.skip.clear();pick=L0.find(o=>!o.it)}if(pick!==b.tgt){b.tgt=pick;b.bestD=1e9;b.since=G.el}}
+ const t=b.tgt;if(!t)return b.w.set(0,0,0);const d=t.p.distanceTo(b.p);
+ // not getting any closer for a while? go for somebody else
+ if(d<b.bestD-.4){b.bestD=d;b.since=G.el}else if(G.el-b.since>mix(12,6.5,iq)&&L0.filter(o=>!o.it).length>1){b.skip.set(t,G.el+6);b.tgt=null;b.think=-1;return}
+ // run to where it is going to be, not where it is
+ const ev=t.ev||t.v,cl=Math.max(1.5,SPEED*b.sp*1.05),lead=Math.min(d/cl,1.5)*iq;const g=b.ds;g.set(t.p.x+ev.x*lead,t.p.y+(Math.abs(ev.y)<1?0:ev.y*.15),t.p.z+ev.z*lead);
+ // the closest tagger chases, the others go round to block the way out
+ const team=mates.filter(m=>m.tgt===t);if(iq>.5&&team.length&&d>2.2){const ord=team.filter(m=>m.p.distanceTo(t.p)<d).length;if(ord>0){const vx=ev.x,vz=ev.z,sp=Math.hypot(vx,vz);let ax,az;if(sp>1){ax=vx/sp;az=vz/sp}else{const c=team.find(m=>m.p.distanceTo(t.p)<d);ax=t.p.x-c.p.x;az=t.p.z-c.p.z;const l=Math.hypot(ax,az)||1;ax/=l;az/=l}const e=ord%2?1:-1,k=Math.min(d*.6,4.5);g.x=t.p.x+ax*k-az*e*k*.45;g.z=t.p.z+az*k+ax*e*k*.45;if(t.p.y-height(t.p.x,t.p.z)<1)g.y=height(g.x,g.z)+BR}}
+ const l=Math.hypot(g.x,g.z);if(l>LIM-1){g.x*=(LIM-1)/l;g.z*=(LIM-1)/l}steer(b,g,dt,true);
+ // pounce
+ const h=t.p.y-b.p.y;if(b.lunge<0&&b.gr>0&&!b.climb&&d<mix(1.5,2.5,iq)&&d>.7&&h<1.5){const c=Math.min(.45,d/6);let x=t.p.x+ev.x*c-b.p.x,z=t.p.z+ev.z*c-b.p.z;const n=Math.hypot(x,z)||1,k=SPEED*b.sp*1.22;b.v.set(x/n*k,h>.4?4.1:2.3,z/n*k);b.gr=0;b.grd=false;b.push=1;b.lunge=mix(2.4,1.3,iq);slap(b.p,.8)}
+ else if(b.gr>0&&!b.climb&&d<2.6&&h>.5&&b.jb<0&&Math.random()<dt*6)b.jb=.1}
+// ---- runners: watch every tagger, pick the way out that nobody can cut off ----
+function flee(b,L0,iq,dt){const its=L0.filter(o=>o.it);b.think-=dt;b.juke=(b.juke||0)-dt;let nr=1e9,hn=null;for(const o of its){const d=o.p.distanceTo(b.p);if(d<nr){nr=d;hn=o}}b.nr=nr;const alert=mix(6,12,iq);
+ if(!hn)return b.w.set(0,0,0);
+ // hanging on a wall or tree: jump off away from the tagger, but only when it is really close
+ if(b.hold>0){b.w.set(0,0,0);if(nr>alert*.8)b.hold=Math.max(b.hold,.3);return}
+ if(b.think<0||(nr<3&&b.think>.3)){const close=nr<alert;b.think=close?mix(.55,.2,iq):mix(1.2,.6,iq);
+  const val=(x,y,z,climb)=>{const p=_s.set(x,y,z).clone();let m=1e9;const me=eta(b.p,p,b.sp);for(const o of its){const fx=_e.copy(o.p).addScaledVector(o.ev||o.v,.35*iq).clone();const t=eta(fx,p,o.player?1.1:o.sp||1);let q=t-me;
+     // never run past a tagger to get there
+     const ax=p.x-b.p.x,az=p.z-b.p.z,al=ax*ax+az*az||1,u=clamp(((fx.x-b.p.x)*ax+(fx.z-b.p.z)*az)/al,0,1),cx=b.p.x+ax*u-fx.x,cz=b.p.z+az*u-fx.z,pass=Math.hypot(cx,cz);if(u>0&&pass<2.6&&Math.abs(fx.y-b.p.y)<1.8)q-=(2.6-pass)*2.2;m=Math.min(m,q)}
+    let v=Math.min(m,5)*2+Math.min(flat(hn.p,p),20)*.16+rnd(mix(4,.35,iq));const l=Math.hypot(p.x,p.z);if(!climb){if(MP.room)v-=Math.max(0,Math.abs(p.x)-18)*.8+Math.max(0,Math.abs(p.z)-13)*.8;else v-=Math.max(0,l-(LIM-9))*.7}if(flat(p,pond)<4.2)v-=3;
+    for(const o of L0)if(o!==b&&!o.it&&flat(o.p,p)<2.5)v-=.7*iq;return v};
+  let best=-1e9;const cx=Math.cos,sx=Math.sin,a0=rnd(.4);b.spot=false;
+  for(let i=0;i<16;i++){const a=a0+i/16*TAU,dx=cx(a),dz=sx(a),f=feeler(b,dx,dz,2.7);for(const d of close?[3.2,7.5]:[7.5]){const x=b.p.x+dx*d,z=b.p.z+dz*d;if(Math.hypot(x,z)>LIM-1.5||(MP.room&&(Math.abs(x)>21||Math.abs(z)>16)))continue;_z.set(x,b.p.y+.6,z);const y=groundY(_z)+BR;let v=val(x,y,z);if(f.d<2.6&&!f.low)v-=(2.6-f.d)*1.6;const hw=Math.hypot(b.v.x,b.v.z);if(hw>1)v+=(dx*b.v.x+dz*b.v.z)/hw*.9;if(v>best){best=v;b.ds.set(x,y,z)}}}
+  for(const m of mesas){const d=flat(m,b.p);if(d>15)continue;const v=val(m.x,m.y+BR,m.z,1)+(close?.2:2.4);if(v>best){best=v;b.ds.set(m.x+rnd(-.4,.4)*m.r,m.y+BR,m.z+rnd(-.4,.4)*m.r)}}
+  if(!b.climb)for(let i=0;i<4;i++){const c=climbSpot(b);if(!c||flat(c,b.p)>13)continue;const v=val(c.x,c.y,c.z,1)-(close&&nr<4?2.5:0)+(close?0:1.6);if(v>best){best=v;b.ds.copy(c);b.spot=true}}
+  // safe and sitting somewhere high with a view: stay and keep watch
+  b.rest=nr>alert&&b.p.y-height(b.p.x,b.p.z)>1&&b.gr>0&&Math.random()<.8?1:0;if(b.rest)b.think=.35;if(b.spot)b.think=Math.max(b.think,close?.7:3)}
+ if(b.spot&&b.climb&&b.p.y>b.ds.y-.3){b.hold=nr<alert?.8:rnd(3,6);b.spot=false;b.think=.2;return}
+ if(b.rest){b.w.set(0,0,0);b.yaw=angTo(b.yaw,Math.atan2(hn.p.x-b.p.x,hn.p.z-b.p.z),.03);return}
+ steer(b,b.ds,dt,nr<alert);
+ // last-second dodge: cut across the tagger as it reaches you
+ if(nr<mix(1.7,2.4,iq)&&b.juke<0&&b.gr>0&&!b.climb&&Math.random()<mix(.25,.9,iq)){const o=hn.ev||hn.v,x=b.p.x-hn.p.x,z=b.p.z-hn.p.z,l=Math.hypot(x,z)||1;let e=(o.x*z-o.z*x)>0?-1:1,ox=0,oz=0,bf=-1;for(const q of[e,-e]){const a=q*1.15,c=Math.cos(a),n=Math.sin(a),dx=(x*c-z*n)/l,dz=(x*n+z*c)/l,f=feeler(b,dx,dz,2.4).d+(q===e?.4:0);if(f>bf){bf=f;ox=dx;oz=dz}}const k=SPEED*b.sp*1.16;b.v.set(ox*k,2.5,oz*k);b.gr=0;b.grd=false;b.push=1;b.w.set(ox,0,oz);b.ds.set(b.p.x+ox*5,b.p.y,b.p.z+oz*5);b.think=.32;b.juke=mix(2.2,1.1,iq);b.spot=false;slap(b.p,.7)}}
+function think(b,dt){const smart=G.state==='play'&&(b.it?BRAIN.it:BRAIN.run);if(!smart)return wander(b,dt);const L0=all(),iq=IQ[save.level];b.rest=b.it?0:b.rest;b.it?hunt(b,L0,iq,dt):flee(b,L0,iq,dt)}
+// how everybody is really moving, you included
+function watchMoves(dt){for(const b of all()){const e=b.ev||(b.ev=V()),l=b.lp0||(b.lp0=b.p.clone());_x.subVectors(b.p,l).divideScalar(dt);if(_x.length()<14)e.lerp(_x,1-Math.exp(-9*dt));l.copy(b.p)}}
 const angTo=(a,b,k)=>{let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return a+d*k};
 const hq=new T.Quaternion(),eu=new T.Euler();
 function animate(b,dt,eye){const hsp=Math.hypot(b.v.x,b.v.z),k=1-Math.exp(-13*dt);b.fl-=dt;if(b.climb)b.yaw=angTo(b.yaw,Math.atan2(-b.wn.x,-b.wn.z),k);else if(hsp>.4)b.yaw=angTo(b.yaw,Math.atan2(b.v.x,b.v.z),k*.7);
@@ -591,7 +649,7 @@ let hovOld=null;function boardInput(dt){let any=null;ctl.forEach((o,i)=>{o.hov=n
 /* ================= 14. GAME ================= */
 const G={state:'load',time:0,count:0,el:0,got:0,tags:0};let t0=0;
 function crew(){for(const b of bots){scene.remove(b.av.root);b.av.dispose();b.tag.material.map.dispose();b.tag.material.dispose()}for(const k of['arms','mirror'])if(P[k]){scene.remove(P[k].root);P[k].dispose()}P.d=BIRDS.find(b=>b.id===save.bird);P.arms=makeBird(P.d,true);P.mirror=makeBird(P.d);wear(P.mirror,save.hat);scene.add(P.arms.root,P.mirror.root);bots=BIRDS.filter(b=>b!==P.d).map(newBot);ring(1)}
-function ring(l){bots.forEach((b,i)=>{const a=l===2?mix(2.05,4.25,i/6):l?mix(-2.1,.95,i/6):(i+1)/8*TAU;b.p.set(Math.sin(a)*2.5,hub.y+BR,Math.cos(a)*2.5);b.v.set(0,0,0);b.yaw=l===2?rnd(-.7,.7):a;b.last.copy(b.p);b.sp=LEVEL[save.level][1]*rnd(.95,1.05)*(b.d.id==='cookie'?1.1:1);b.think=rnd(.5);b.rest=0})}
+function ring(l){bots.forEach((b,i)=>{const a=l===2?mix(2.05,4.25,i/6):l?mix(-2.1,.95,i/6):(i+1)/8*TAU;b.p.set(Math.sin(a)*2.5,hub.y+BR,Math.cos(a)*2.5);b.v.set(0,0,0);b.yaw=l===2?rnd(-.7,.7):a;b.last.copy(b.p);b.sp=LEVEL[save.level][1]*rnd(.95,1.05)*(b.d.id==='cookie'?1.1:1);b.think=rnd(.5);b.rest=0;b.tgt=null;b.hold=0;b.spot=false;b.skip&&b.skip.clear();b.lp0&&b.lp0.copy(b.p);b.ev&&b.ev.set(0,0,0)})}
 function setIt(b,v){b.it=v;if(b===P){lastWatch=''}}
 function tagHit(a,b){setIt(b,true);b.cool=save.mode==='classic'?2.4:.8;b.free=G.el;if(save.mode==='classic'){setIt(a,false);a.cool=1.6}puff(b.p,26,'#a81f14',1.3);if(AC){const o=out(b.p,.5);noise(o,520,.7,.22,.9);tone(o,240,70,.16,.5);song(b.p,b.d.pitch*.8,.3)}if(a===P){G.tags++;G.got+=2;say('got '+b.d.name+'!');pulse(0,1,160);pulse(1,1,160)}else if(b===P){say(a.d.name+' got you!');pulse(0,1,350);pulse(1,1,350)}else if(save.mode==='spread')say(b.d.name+' got painted')}
 function start(){store();for(const b of all()){setIt(b,false);b.itT=0;b.free=0;b.cool=0}for(const s of seeds)s.on=true;ring();teleport(V(0,hub.y,1.4),0);Object.assign(G,{state:'count',count:3.6,time:ROUND,el:0,got:0,tags:0});home();const it=save.role==='it'?P:save.role==='run'?bots[Math.floor(rnd(7))]:all()[Math.floor(rnd(8))];setIt(it,true);it.cool=1}
@@ -612,7 +670,7 @@ function game(dt){hang.visible=false;furn.userData.t.visible=true; // one step o
  if(G.state==='count'){const o=Math.ceil(G.count-.6);G.count-=dt;const n=Math.ceil(G.count-.6);if(n!==o&&n>0){say(String(n));if(AC)tone(out(null,.2),520,520,.12,.5,'square')}if(G.count<=.6){G.state='play';say(P.it?'go get them!':'run!');if(AC)tone(out(null,.2),900,900,.3,.5,'square')}}
  if(G.state==='play'){G.el+=dt;G.time-=dt}
  playerStep(dt,I.hl,I.hq,I.h);rig.position.copy(P.rig);rig.rotation.y=P.yaw;
- for(const b of bots){if(G.state==='count'||(b.it&&G.el<3.5&&G.state==='play'))b.w.set(0,0,0);else think(b,dt);for(let i=0;i<2;i++)botStep(b,dt/2);animate(b,dt,P.head)}
+ watchMoves(dt);for(const b of bots){if(G.state==='count'||(b.it&&G.el<3.5&&G.state==='play'))b.w.set(0,0,0);else think(b,dt);for(let i=0;i<2;i++)botStep(b,dt/2);animate(b,dt,P.head)}
  for(const b of all()){if(b.it&&G.state==='play')b.itT+=dt}P.cool-=dt;
  if(G.state==='play'){
   const touch=(a,b)=>{if(a===P){const e=b.av.root.position;return P.hands.some(h=>h.cur.distanceTo(b.p)<.4||h.cur.distanceTo(e)<.27)}return a.p.distanceTo(b.p)<(b===P?.68:.72)};
@@ -649,7 +707,7 @@ let supported=false;async function boot(){const bar=$('bar').firstElementChild,g
  else{go.textContent='VR headset needed';note.textContent=window.top!==window?'This is a preview. VR has to start from the game’s own web page, opened in your headset’s browser.':'Open this page in the browser on your VR headset to play.'}}
 $('go').onclick=async()=>{audio();if(R.xr.isPresenting){R.xr.getSession().end();return}try{const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});R.xr.setFramebufferScaleFactor(1);await R.xr.setSession(s);R.xr.setFoveation(1);cam.position.set(0,0,0);cam.rotation.set(0,0,0);$('front').hidden=true;$('front').style.display='none';P.arms.root.visible=true;lobby();say('one hand, then the other!');s.addEventListener('visibilitychange',()=>{prev=performance.now()});s.addEventListener('end',()=>{$('front').hidden=false;$('front').style.display='';lobby();ring(2);size()})}catch(e){$('note').textContent='VR could not start: '+(e&&e.message||e)}};
 R.setAnimationLoop(loop);boot().catch(e=>{$('note').textContent='Something went wrong while loading: '+e.message;console.error(e)});
-window.birdTag={G,P,I,save,R,cam,rig,scene,get bots(){return bots},get mesas(){return mesas},get trees(){return trees},get hub(){return hub},game,after,start,lobby,buildMap,crew,drawBoard,height,hits:()=>hits,board,step(dt){t0+=dt;U.time.value=t0;P.sim=true;P.arms.root.visible=true;game(dt);after(dt)},showcase(dt){t0+=dt;showcase(dt);after(dt)},draw(){R.render(scene,cam)}};
+window.birdTag={BRAIN,G,P,I,save,R,cam,rig,scene,get bots(){return bots},get mesas(){return mesas},get trees(){return trees},get hub(){return hub},game,after,start,lobby,buildMap,crew,drawBoard,height,hits:()=>hits,board,step(dt){t0+=dt;U.time.value=t0;P.sim=true;P.arms.root.visible=true;game(dt);after(dt)},showcase(dt){t0+=dt;showcase(dt);after(dt)},draw(){R.render(scene,cam)}};
 </script>
 </body>
 </html>
