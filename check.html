@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bird Tag: connection check</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:"Caveat Brush";src:url(caveat-brush.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark}
+body{margin:0;padding:28px 24px;background:#2b2a24;color:#f3ead6;font:24px/1.35 "Caveat Brush","Segoe Print",cursive;max-width:32em}
+h1{font-size:38px;font-weight:400;margin:0 0 10px}
+li{margin:8px 0}
+a{color:#f0c46a}
+</style>
+</head>
+<body>
+<h1>Can this headset play with friends?</h1>
+<ul>
+<li id="a">Finding the meeting place: checking...</li>
+<li id="b">Talking headset to headset: checking...</li>
+<li id="c">Help for difficult internet: checking...</li>
+</ul>
+<p id="end"></p>
+<p><a href="./">Back to Bird Tag</a></p>
+<script src="peerjs.min.js"></script>
+<script>
+// Makes a pretend room and a pretend friend in this one page, and lets them talk to each other.
+const put = (i, t) => { const e = document.getElementById(i); e.textContent = e.textContent.split(':')[0] + ': ' + t; };
+const wait = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
+function open(id, config) {
+  return wait(new Promise((ok, no) => { const p = new Peer(id, config ? { config } : {}); p.on('open', () => ok(p)); p.on('error', e => no(new Error(e.type))); }), 15000, 'no answer');
+}
+async function talk(config) {
+  const id = 'bird-tag-check-' + Math.random().toString(36).slice(2, 12), room = await open(id, config);
+  if (!config) put('a', 'yes');
+  const guest = await open(id + 'g', config);
+  try {
+    room.on('connection', c => c.on('data', d => c.send(d)));
+    const c = guest.connect(id, { reliable: true, serialization: 'json' });
+    return await wait(new Promise((ok, no) => {
+      const t = performance.now();
+      c.on('open', () => c.send({ hello: 1 }));
+      c.on('data', () => ok(Math.round(performance.now() - t)));
+      c.on('error', no);
+    }), 20000, 'they could not hear each other');
+  } finally { guest.destroy(); room.destroy(); }
+}
+(async () => {
+  let good = false;
+  try { await talk(); put('b', 'yes'); good = true; } catch (e) {
+    if (/checking/.test(document.getElementById('a').textContent)) { put('a', 'no (' + e.message + ')'); put('b', 'could not try'); } else put('b', 'no (' + e.message + ')');
+  }
+  try { await talk({ ...peerjs.util.defaultConfig, iceTransportPolicy: 'relay' }); put('c', 'yes'); } catch (e) { put('c', 'no. Friends on some other internet connections may not get in'); }
+  document.getElementById('end').textContent = good ? 'Ready to play with friends!' : 'Rooms will not work on this internet connection right now.';
+})();
+</script>
+</body>
+</html>
